@@ -91,7 +91,7 @@ def verify(pg, ch):
     rejected = pg.execute("select source_id, error_code, reason from quarantine.rejected_rows").fetchall()
 
     generate("--correct")
-    with patch("marts.build_marts", side_effect=InterruptedError("Сбой перед витринами")), suppress(InterruptedError):
+    with patch("pipeline.build_marts", side_effect=InterruptedError("Сбой перед витринами")), suppress(InterruptedError):
         run()
     failed, partial = latest(pg), totals(ch)
     run()
