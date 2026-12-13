@@ -1,0 +1,383 @@
+-- 1. Десять товаров с наибольшим объёмом движений в штуках. Перемещение считаем один раз.
+-- explain analyze
+
+Query summary:
+  Time:        33.82 ms (planning 2.81 ms · execution 31.01 ms)
+"  Read:        3.00 million rows, 60.01 MB (96.74 million rows/s., 1.93 GB/s.)"
+  Peak memory: 40.15 MiB
+""
+"Output: denseRank() OVER (ORDER BY sum(quantity) DESC), product_id, argMax(name, operation_at), count(), sum(quantity)"
+""
+Expression (Project names)
+│  I/O: rows 10 → 10 · 728 B → 728 B
+│    time 1.38 us (0.0%) · parallelism 0.97/1
+└──Limit (preliminary LIMIT)
+   │  Limit 10
+   │  Offset 0
+   │  I/O: rows 10 → 10 · 728 B → 728 B
+   └──Sorting (Sorting for ORDER BY)
+"      │  Sort description: denseRank() OVER (ORDER BY sum(quantity) DESC) ASC, product_id ASC"
+      │  Limit 10
+      │  I/O: rows 200 → 10 (5.00%) · 14.59 KB → 728 B
+      │    Stage (sorting): time 29.92 us (0.1%) · parallelism 1.31/5
+      │    Stage (merge sorted streams): time 4.38 us (0.0%) · parallelism 0.97/1
+      └──Expression ((Before ORDER BY + Projection))
+         │  I/O: rows 200 → 200 · 16.19 KB → 14.59 KB
+         │    time 1.29 us (0.0%) · parallelism 1.00/1
+         └──Window (Window step for window 'ORDER BY sum(quantity) DESC')
+            │  Window: (ORDER BY sum(quantity) DESC)
+            │  Functions: denseRank() OVER (ORDER BY sum(quantity) DESC)
+            │             denseRank() OVER (ORDER BY sum(quantity) DESC)
+            │  I/O: rows 200 → 200 · 12.99 KB → 16.19 KB
+            │    time 6.96 us (0.0%) · parallelism 0.98/1
+            └──Sorting (Sorting for window 'ORDER BY sum(quantity) DESC')
+               │  Sort description: sum(quantity) DESC
+               │  I/O: rows 200 → 200 · 12.99 KB → 12.99 KB
+               │    Stage (sorting): time 72.92 us (0.2%) · parallelism 1.60/5
+               │    Stage (merge sorted streams): time 41.04 us (0.1%) · parallelism 0.99/1
+               └──Expression (Before window functions)
+                  │  I/O: rows 200 → 200 · 12.99 KB → 12.99 KB
+                  │    time 8.58 us (0.0%) · parallelism 0.91/5
+                  └──Aggregating
+                     │  Keys: product_id
+"                     │  Aggregates: sum(quantity), argMax(name, operation_at), count()"
+                     │  Skip merging: 0
+                     │  I/O: rows 3.00 million → 200 (0.01%) · 182.41 MB → 12.99 KB
+                     │    Stage (partial aggregation): time 16.08 ms (51.8%) · parallelism 1.33/5
+                     │    Stage (final aggregation): time 132.08 us (0.4%) · parallelism 1.73/5
+                     └──Expression
+                        │  I/O: rows 3.00 million → 3.00 million · 182.41 MB → 182.41 MB
+                        │    time 78.83 us (0.3%) · parallelism 0.90/5
+                        └──Join (JOIN FillRightFirst)
+                           │  m[3000000] ⋈ p[no_stats~200]
+                           │  Type: inner | Strictness: all | Algorithm: SpillingHashJoin(HashJoin)
+                           │  Result rows: 3000000
+                           │  Join conditions: product_key = product_key
+                           │  Output:
+"                           │    Left:  quantity, operation_at"
+"                           │    Right: product_id, name"
+                           │  Left: rows 3.00 million · matched 3.00 million · match rate 100.00% · fanout 1.00
+                           │  Right: rows 200.00 · matched not collected · match rate not collected · fanout not collected
+                           │  Hash table: unique keys 200.00 · memory 28.29 KB
+                           │  I/O: rows 3.00 million → 3.00 million (99.99%) · 60.01 MB → 182.41 MB
+                           │    Stage (build): time 41.33 us (0.1%) · parallelism 1.00/1
+                           │    Stage (probe): time 27.56 ms (88.9%) · parallelism 2.84/5
+                           ├──Expression (Left Pre Join Actions)
+                           │  │  I/O: rows 3.00 million → 3.00 million · 60.00 MB → 60.00 MB
+                           │  │    time 84.92 us (0.3%) · parallelism 0.88/5
+                           │  └──Expression
+                           │     │  I/O: rows 3.00 million → 3.00 million · 60.00 MB → 60.00 MB
+                           │     │    time 81.45 us (0.3%) · parallelism 0.90/5
+                           │     └──ReadFromMergeTree (dwh.fact_movements)
+                           │           Read type: Default
+                           │           Parts: 42 | Granules: 391
+"                           │           Output: product_key, quantity, operation_at"
+"                           │           Runtime filters: RF1(product_key, product_key from dwh.dim_product)"
+                           │           Indexes:
+                           │             Min-Max
+                           │               Condition: true
+                           │               Parts: 42/42
+                           │               Granules: 391/391
+                           │             Partition
+                           │               Condition: true
+                           │               Parts: 42/42
+                           │               Granules: 391/391
+                           │             PrimaryKey
+                           │               Condition: true
+                           │               Parts: 42/42
+                           │               Granules: 391/391
+                           │             Ranges: 42
+                           │           I/O: rows 0 → 3.00 million · 0 B → 60.00 MB
+                           │             time 22.52 ms (72.6%) · parallelism 2.02/5
+                           └──Expression (Right Pre Join Actions)
+                              │  I/O: rows 200 → 200 · 11.39 KB → 11.39 KB
+                              │    time 708.00 ns (0.0%) · parallelism 0.94/1
+                              └──BuildRuntimeFilter (Build runtime join filter on product_key)
+                                 │  Filter id: RF1
+                                 │  Source table: dwh.dim_product
+                                 │  I/O: rows 200 → 200 · 11.39 KB → 11.39 KB
+                                 │    time 21.13 us (0.1%) · parallelism 1.00/1
+                                 └──Expression (Change column names to column identifiers)
+                                    │  I/O: rows 200 → 200 · 11.39 KB → 11.39 KB
+                                    │    time 2.67 us (0.0%) · parallelism 0.98/1
+                                    └──ReadFromMergeTree (dwh.dim_product)
+                                          Read type: Default
+                                          Parts: 1 | Granules: 1
+"                                          Output: product_id, name, product_key"
+                                          Indexes:
+                                            PrimaryKey
+                                              Condition: true
+                                              Parts: 1/1
+                                              Granules: 1/1
+                                            Ranges: 1
+                                          I/O: rows 0 → 200 · 0 B → 11.39 KB
+                                            time 247.25 us (0.8%) · parallelism 1.00/1
+
+
+
+-- 2. Оборот по складам и категориям. Учитываем только поступления и отгрузки.
+-- explain analyze
+
+Query summary:
+  Time:        120.56 ms (planning 17.25 ms · execution 103.31 ms)
+"  Read:        3.00 million rows, 129.02 MB (29.04 million rows/s., 1.25 GB/s.)"
+  Peak memory: 196.42 MiB
+""
+"Output: warehouse_id, name, category_id, category_name, sum(amount)"
+""
+Expression (Project names)
+│  I/O: rows 50 → 50 · 3.77 KB → 3.77 KB
+│    time 500.00 ns (0.0%) · parallelism 1.00/1
+└──Sorting (Sorting for ORDER BY)
+"   │  Sort description: warehouse_id ASC, category_id ASC"
+   │  I/O: rows 50 → 50 · 3.77 KB → 3.77 KB
+   │    Stage (sorting): time 25.88 us (0.0%) · parallelism 1.15/5
+   │    Stage (merge sorted streams): time 7.54 us (0.0%) · parallelism 0.99/1
+   └──Expression ((Before ORDER BY + Projection))
+      │  I/O: rows 50 → 50 · 3.77 KB → 3.77 KB
+      │    time 750.00 ns (0.0%) · parallelism 1.00/1
+      └──Aggregating
+"         │  Keys: warehouse_id, name, category_id, category_name"
+         │  Aggregates: sum(amount)
+         │  Skip merging: 0
+         │  I/O: rows 2.41 million → 50 (0.00%) · 127.77 MB → 3.77 KB
+         │    Stage (partial aggregation): time 40.74 ms (39.4%) · parallelism 1.07/5
+         │    Stage (final aggregation): time 25.92 us (0.0%) · parallelism 0.99/1
+         └──Expression
+            │  I/O: rows 2.41 million → 2.41 million · 127.77 MB → 127.77 MB
+            │    time 56.79 us (0.1%) · parallelism 0.96/5
+            └──Join (JOIN FillRightFirst)
+               │  p[no_stats~200] ⋈ (m[1500000] ⋈ w[no_stats~5])
+               │  Type: inner | Strictness: all | Algorithm: SpillingHashJoin(ConcurrentHashJoin)
+               │  Result rows: 5
+               │  Join conditions: product_key = product_key
+               │  Output:
+"               │    Left:  category_id, category_name"
+"               │    Right: amount, warehouse_id, name"
+               │  Left: rows 200.00 · matched 200.00 · match rate 100.00% · fanout 12053.74
+               │  Right: rows 2.41 million · matched not collected · match rate not collected · fanout not collected
+               │  Hash table: unique keys 200.00 · memory 195.07 MB
+               │  I/O: rows 2.41 million → 2.41 million (99.99%) · 125.37 MB → 127.77 MB
+               │    Stage (build): time 23.68 ms (22.9%) · parallelism 1.52/5
+               │    Stage (probe): time 62.30 ms (60.3%) · parallelism 1.00/5
+               ├──Expression
+               │  │  I/O: rows 200 → 200 · 7.88 KB → 7.88 KB
+               │  │    time 833.00 ns (0.0%) · parallelism 0.95/1
+               │  └──ReadFromMergeTree (dwh.dim_product)
+               │        Read type: Default
+               │        Parts: 1 | Granules: 1
+"               │        Output: category_id, category_name, product_key"
+               │        Indexes:
+               │          PrimaryKey
+               │            Condition: true
+               │            Parts: 1/1
+               │            Granules: 1/1
+               │          Ranges: 1
+               │        I/O: rows 0 → 200 · 0 B → 7.88 KB
+               │          time 54.42 us (0.1%) · parallelism 1.00/1
+               └──Expression
+                  │  I/O: rows 2.41 million → 2.41 million · 125.36 MB → 125.36 MB
+                  │    time 103.83 us (0.1%) · parallelism 0.90/5
+                  └──Join (JOIN FillRightFirst)
+                     │  m[1500000] ⋈ w[no_stats~5]
+                     │  Type: inner | Strictness: all | Algorithm: SpillingHashJoin(HashJoin)
+                     │  Result rows: 5
+"                     │  Join conditions: coalesce(source_warehouse_id, destination_warehouse_id) = CAST(warehouse_id AS Nullable(UInt64))"
+                     │  Output:
+"                     │    Left:  amount, product_key"
+"                     │    Right: warehouse_id, name"
+                     │  Left: rows 2.41 million · matched 2.41 million · match rate 100.00% · fanout 1.00
+                     │  Right: rows 5.00 · matched not collected · match rate not collected · fanout not collected
+                     │  Hash table: unique keys 5.00 · memory 4.92 KB
+                     │  I/O: rows 2.41 million → 2.41 million (100.00%) · 122.95 MB → 125.36 MB
+                     │    Stage (build): time 25.50 us (0.0%) · parallelism 1.00/1
+                     │    Stage (probe): time 27.07 ms (26.2%) · parallelism 1.56/5
+                     ├──Expression (Left Pre Join Actions)
+                     │  │  I/O: rows 2.41 million → 2.41 million · 122.95 MB → 122.95 MB
+                     │  │    time 98.85 us (0.1%) · parallelism 0.89/5
+                     │  └──Expression
+                     │     │  I/O: rows 2.41 million → 2.41 million · 122.95 MB → 122.95 MB
+                     │     │    time 155.92 us (0.2%) · parallelism 0.91/5
+                     │     └──ReadFromMergeTree (dwh.fact_movements)
+                     │           Read type: Default
+                     │           Parts: 42 | Granules: 391
+"                     │           Output: source_warehouse_id, destination_warehouse_id, coalesce(source_warehouse_id, destination_warehouse_id), amount, product_key"
+                     │           Prewhere filter
+"                     │           Prewhere filter column:  kind IN ('RECEIPT', 'SHIPMENT')"
+"                     │           Runtime filters: RF1(coalesce(source_warehouse_id, destination_warehouse_id), warehouse_id from dwh.dim_warehouse)"
+                     │           Indexes:
+                     │             Min-Max
+                     │               Condition: true
+                     │               Parts: 42/42
+                     │               Granules: 391/391
+                     │             Partition
+                     │               Condition: true
+                     │               Parts: 42/42
+                     │               Granules: 391/391
+                     │             PrimaryKey
+                     │               Condition: true
+                     │               Parts: 42/42
+                     │               Granules: 391/391
+                     │             Ranges: 42
+                     │           I/O: rows 0 → 2.41 million · 0 B → 122.95 MB
+                     │             time 37.88 ms (36.7%) · parallelism 2.71/5
+                     └──Expression (Right Pre Join Actions)
+                        │  I/O: rows 5 → 5 · 140 B → 185 B
+                        │    time 3.29 us (0.0%) · parallelism 1.00/1
+                        └──BuildRuntimeFilter (Build runtime join filter on warehouse_id)
+                           │  Filter id: RF1
+                           │  Source table: dwh.dim_warehouse
+                           │  I/O: rows 5 → 5 · 140 B → 140 B
+                           │    time 14.04 us (0.0%) · parallelism 1.00/1
+                           └──Expression (Change column names to column identifiers)
+                              │  I/O: rows 5 → 5 · 140 B → 140 B
+                              │    time 2.25 us (0.0%) · parallelism 0.96/1
+                              └──ReadFromMergeTree (dwh.dim_warehouse)
+                                    Read type: Default
+                                    Parts: 1 | Granules: 1
+"                                    Output: warehouse_id, name"
+                                    Indexes:
+                                      PrimaryKey
+                                        Condition: true
+                                        Parts: 1/1
+                                        Granules: 1/1
+                                      Ranges: 1
+                                    I/O: rows 0 → 5 · 0 B → 140 B
+                                      time 119.25 us (0.1%) · parallelism 1.00/1
+
+
+
+-- 3. Десять пар «склад — товар» с наибольшим остатком на конец дня за весь период.
+-- У отправителя количество вычитаем, у получателя прибавляем.
+
+Query summary:
+  Time:        124.54 ms (planning 10.00 ms · execution 114.55 ms)
+"  Read:        3.00 million rows, 114.00 MB (26.19 million rows/s., 995.26 MB/s.)"
+  Peak memory: 130.95 MiB
+""
+"Output: array(source_warehouse_id, destination_warehouse_id), product_id, max(sum(sum(array(-toInt64(quantity), toInt64(quantity)))) OVER (PARTITION BY array(source_warehouse_id, destination_warehouse_id), product_id ORDER BY toDate(operation_at) ASC))"
+""
+Expression (Project names)
+│  I/O: rows 10 → 10 · 250 B → 250 B
+│    time 708.00 ns (0.0%) · parallelism 0.94/1
+└──Limit (preliminary LIMIT)
+   │  Limit 10
+   │  Offset 0
+   │  I/O: rows 10 → 10 · 250 B → 250 B
+   └──Sorting (Sorting for ORDER BY)
+"      │  Sort description: max(sum(sum(array(-toInt64(quantity), toInt64(quantity)))) OVER (PARTITION BY array(source_warehouse_id, destination_warehouse_id), product_id ORDER BY toDate(operation_at) ASC)) DESC, array(source_warehouse_id, destination_warehouse_id) ASC, product_id ASC"
+      │  Limit 10
+      │  I/O: rows 1.00 thousand → 10 (1.00%) · 25.00 KB → 250 B
+      │    Stage (sorting): time 19.83 us (0.0%) · parallelism 0.98/5
+      │    Stage (merge sorted streams): time 9.21 us (0.0%) · parallelism 0.99/1
+      └──Expression ((Before ORDER BY + Projection))
+         │  I/O: rows 1.00 thousand → 1.00 thousand · 25.00 KB → 25.00 KB
+         │    time 792.00 ns (0.0%) · parallelism 1.00/1
+         └──Aggregating
+"            │  Keys: array(source_warehouse_id, destination_warehouse_id), product_id"
+"            │  Aggregates: max(sum(sum(array(-toInt64(quantity), toInt64(quantity)))) OVER (PARTITION BY array(source_warehouse_id, destination_warehouse_id), product_id ORDER BY toDate(operation_at) ASC))"
+            │  Skip merging: 0
+            │  I/O: rows 679.36 thousand → 1.00 thousand (0.15%) · 16.98 MB → 25.00 KB
+            │    Stage (partial aggregation): time 4.39 ms (3.8%) · parallelism 1.80/5
+            │    Stage (final aggregation): time 49.67 us (0.0%) · parallelism 1.00/1
+            └──Expression ((Before GROUP BY + (Change column names to column identifiers + (Project names + Projection))))
+               │  I/O: rows 679.36 thousand → 679.36 thousand · 23.78 MB → 16.98 MB
+               │    time 20.46 us (0.0%) · parallelism 0.95/5
+"               └──Window (Window step for window 'PARTITION BY warehouse_id, product_id ORDER BY day ASC')"
+"                  │  Window: (PARTITION BY array(source_warehouse_id, destination_warehouse_id), product_id ORDER BY toDate(operation_at) ASC)"
+"                  │  Functions: sum(sum(array(-toInt64(quantity), toInt64(quantity)))) OVER (PARTITION BY array(source_warehouse_id, destination_warehouse_id), product_id ORDER BY toDate(operation_at) ASC)"
+                  │  I/O: rows 679.36 thousand → 679.36 thousand · 18.34 MB → 23.78 MB
+                  │    time 7.08 ms (6.2%) · parallelism 2.07/5
+"                  └──Sorting (Sorting for window 'PARTITION BY warehouse_id, product_id ORDER BY day ASC')"
+"                     │  Sort description: array(source_warehouse_id, destination_warehouse_id) ASC, product_id ASC, toDate(operation_at) ASC"
+                     │  I/O: rows 679.36 thousand → 679.36 thousand · 18.34 MB → 18.34 MB
+                     │    Stage (scatter by partition): time 9.31 ms (8.1%) · parallelism 1.09/5
+                     │    Stage (sorting): time 42.00 ms (36.7%) · parallelism 3.60/5
+                     └──Expression ((Before WINDOW + (Change column names to column identifiers + (Project names + Projection))))
+                        │  I/O: rows 679.36 thousand → 679.36 thousand · 18.34 MB → 18.34 MB
+                        │    time 219.79 us (0.2%) · parallelism 0.92/5
+                        └──Aggregating
+"                           │  Keys: toDate(operation_at), array(source_warehouse_id, destination_warehouse_id), product_id"
+"                           │  Aggregates: sum(array(-toInt64(quantity), toInt64(quantity)))"
+                           │  Skip merging: 0
+                           │  I/O: rows 3.59 million → 679.36 thousand (18.93%) · 96.91 MB → 18.34 MB
+                           │    Stage (partial aggregation): time 60.60 ms (52.9%) · parallelism 2.67/5
+                           │    Stage (final aggregation): time 10.62 ms (9.3%) · parallelism 2.51/5
+                           └──Expression (Before GROUP BY)
+                              │  I/O: rows 3.59 million → 3.59 million · 118.45 MB → 96.91 MB
+                              │    time 4.16 ms (3.6%) · parallelism 1.04/5
+                              └──Filter (WHERE)
+"                                 │  Filter column: array(source_warehouse_id, destination_warehouse_id) IS NOT NULL"
+                                 │  I/O: rows 6.00 million → 3.59 million (59.82%) · 198.00 MB → 118.45 MB
+                                 │    time 22.57 ms (19.7%) · parallelism 1.23/5
+                                 └──ArrayJoin (ARRAY JOIN)
+"                                    │  ARRAY JOIN array(source_warehouse_id, destination_warehouse_id), array(-toInt64(quantity), toInt64(quantity))"
+                                    │  I/O: rows 3.00 million → 6.00 million (200.00%) · 198.00 MB → 198.00 MB
+                                    │    time 15.95 ms (13.9%) · parallelism 1.18/5
+                                    └──Expression
+                                       │  I/O: rows 3.00 million → 3.00 million · 114.00 MB → 198.00 MB
+                                       │    time 11.37 ms (9.9%) · parallelism 1.09/5
+                                       └──Join (JOIN FillRightFirst)
+                                          │  m[3000000] ⋈ p[no_stats~200]
+                                          │  Type: inner | Strictness: all | Algorithm: SpillingHashJoin(HashJoin)
+                                          │  Result rows: 3000000
+                                          │  Join conditions: product_key = product_key
+                                          │  Output:
+"                                          │    Left:  operation_at, source_warehouse_id, destination_warehouse_id, quantity"
+                                          │    Right: product_id
+                                          │  Left: rows 3.00 million · matched 3.00 million · match rate 100.00% · fanout 1.00
+                                          │  Right: rows 200.00 · matched not collected · match rate not collected · fanout not collected
+                                          │  Hash table: unique keys 200.00 · memory 19.84 KB
+                                          │  I/O: rows 3.00 million → 3.00 million (99.99%) · 114.00 MB → 114.00 MB
+                                          │    Stage (build): time 137.71 us (0.1%) · parallelism 1.00/1
+                                          │    Stage (probe): time 25.14 ms (21.9%) · parallelism 1.39/5
+                                          ├──Expression (Left Pre Join Actions)
+                                          │  │  I/O: rows 3.00 million → 3.00 million · 114.00 MB → 114.00 MB
+                                          │  │    time 105.71 us (0.1%) · parallelism 0.91/5
+                                          │  └──Expression
+                                          │     │  I/O: rows 3.00 million → 3.00 million · 114.00 MB → 114.00 MB
+                                          │     │    time 175.17 us (0.2%) · parallelism 0.94/5
+                                          │     └──ReadFromMergeTree (dwh.fact_movements)
+                                          │           Read type: Default
+                                          │           Parts: 42 | Granules: 391
+"                                          │           Output: product_key, operation_at, source_warehouse_id, destination_warehouse_id, quantity"
+"                                          │           Runtime filters: RF1(product_key, product_key from dwh.dim_product)"
+                                          │           Indexes:
+                                          │             Min-Max
+                                          │               Condition: true
+                                          │               Parts: 42/42
+                                          │               Granules: 391/391
+                                          │             Partition
+                                          │               Condition: true
+                                          │               Parts: 42/42
+                                          │               Granules: 391/391
+                                          │             PrimaryKey
+                                          │               Condition: true
+                                          │               Parts: 42/42
+                                          │               Granules: 391/391
+                                          │             Ranges: 42
+                                          │           I/O: rows 0 → 3.00 million · 0 B → 114.00 MB
+                                          │             time 42.29 ms (36.9%) · parallelism 1.79/5
+                                          └──Expression (Right Pre Join Actions)
+                                             │  I/O: rows 200 → 200 · 3.20 KB → 3.20 KB
+                                             │    time 875.00 ns (0.0%) · parallelism 0.86/1
+                                             └──BuildRuntimeFilter (Build runtime join filter on product_key)
+                                                │  Filter id: RF1
+                                                │  Source table: dwh.dim_product
+                                                │  I/O: rows 200 → 200 · 3.20 KB → 3.20 KB
+                                                │    time 16.04 us (0.0%) · parallelism 0.99/1
+                                                └──Expression (Change column names to column identifiers)
+                                                   │  I/O: rows 200 → 200 · 3.20 KB → 3.20 KB
+                                                   │    time 3.04 us (0.0%) · parallelism 0.97/1
+                                                   └──ReadFromMergeTree (dwh.dim_product)
+                                                         Read type: Default
+                                                         Parts: 1 | Granules: 1
+"                                                         Output: product_id, product_key"
+                                                         Indexes:
+                                                           PrimaryKey
+                                                             Condition: true
+                                                             Parts: 1/1
+                                                             Granules: 1/1
+                                                           Ranges: 1
+                                                         I/O: rows 0 → 200 · 0 B → 3.20 KB
+                                                           time 201.92 us (0.2%) · parallelism 1.00/1

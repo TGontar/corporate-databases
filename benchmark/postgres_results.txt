@@ -1,0 +1,129 @@
+-- 1. Десять товаров с наибольшим объёмом движений в штуках. Перемещение считаем один раз.
+
+Limit  (cost=109279.40..109279.42 rows=10 width=65) (actual time=421.366..434.515 rows=10 loops=1)
+  ->  Sort  (cost=109279.40..109279.90 rows=200 width=65) (actual time=413.729..426.877 rows=10 loops=1)
+"        Sort Key: (dense_rank() OVER (?)), p.product_id"
+        Sort Method: top-N heapsort  Memory: 26kB
+        ->  WindowAgg  (cost=109271.59..109275.08 rows=200 width=65) (actual time=413.673..426.854 rows=200 loops=1)
+              ->  Sort  (cost=109271.58..109272.08 rows=200 width=57) (actual time=413.667..426.819 rows=200 loops=1)
+                    Sort Key: (sum(i.quantity)) DESC
+                    Sort Method: quicksort  Memory: 40kB
+                    ->  Finalize GroupAggregate  (cost=109212.26..109263.93 rows=200 width=57) (actual time=413.573..426.796 rows=200 loops=1)
+                          Group Key: p.product_id
+                          ->  Gather Merge  (cost=109212.26..109258.93 rows=400 width=57) (actual time=413.561..426.747 rows=600 loops=1)
+                                Workers Planned: 2
+                                Workers Launched: 2
+                                ->  Sort  (cost=108212.24..108212.74 rows=200 width=57) (actual time=404.238..404.246 rows=200 loops=3)
+                                      Sort Key: p.product_id
+                                      Sort Method: quicksort  Memory: 40kB
+                                      Worker 0:  Sort Method: quicksort  Memory: 40kB
+                                      Worker 1:  Sort Method: quicksort  Memory: 40kB
+                                      ->  Partial HashAggregate  (cost=108202.59..108204.59 rows=200 width=57) (actual time=404.193..404.205 rows=200 loops=3)
+                                            Group Key: p.product_id
+                                            Batches: 1  Memory Usage: 64kB
+                                            Worker 0:  Batches: 1  Memory Usage: 64kB
+                                            Worker 1:  Batches: 1  Memory Usage: 64kB
+                                            ->  Hash Join  (cost=29668.50..98827.91 rows=1249958 width=45) (actual time=156.364..337.508 rows=1000000 loops=3)
+                                                  Hash Cond: (i.product_id = p.product_id)
+                                                  ->  Parallel Hash Join  (cost=29661.00..95469.74 rows=1249958 width=12) (actual time=152.691..263.798 rows=1000000 loops=3)
+                                                        Hash Cond: (i.document_id = d.document_id)
+                                                        ->  Parallel Seq Scan on stock_document_items i  (cost=0.00..45923.58 rows=1249958 width=20) (actual time=0.033..42.045 rows=1000000 loops=3)
+                                                        ->  Parallel Hash  (cost=21448.89..21448.89 rows=500489 width=8) (actual time=48.428..48.428 rows=400391 loops=3)
+                                                              Buckets: 262144  Batches: 8  Memory Usage: 8000kB
+                                                              ->  Parallel Seq Scan on stock_documents d  (cost=0.00..21448.89 rows=500489 width=8) (actual time=0.040..20.199 rows=400391 loops=3)
+                                                  ->  Hash  (cost=5.00..5.00 rows=200 width=41) (actual time=3.657..3.657 rows=200 loops=3)
+                                                        Buckets: 1024  Batches: 1  Memory Usage: 23kB
+                                                        ->  Seq Scan on products p  (cost=0.00..5.00 rows=200 width=41) (actual time=3.621..3.637 rows=200 loops=3)
+Planning Time: 0.213 ms
+JIT:
+  Functions: 70
+"  Options: Inlining false, Optimization false, Expressions true, Deforming true"
+"  Timing: Generation 1.636 ms (Deform 0.475 ms), Inlining 0.000 ms, Optimization 0.925 ms, Emission 17.680 ms, Total 20.241 ms"
+Execution Time: 435.140 ms
+
+
+
+
+-- 2. Оборот по складам и категориям. Учитываем только поступления и отгрузки.
+
+Finalize GroupAggregate  (cost=311144.99..539844.31 rows=774400 width=112) (actual time=741.041..854.264 rows=50 loops=1)
+"  Group Key: w.warehouse_id, c.category_id"
+  ->  Gather Merge  (cost=311144.99..514676.31 rows=1548800 width=112) (actual time=738.709..854.127 rows=150 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        ->  Partial GroupAggregate  (cost=310144.97..334906.34 rows=774400 width=112) (actual time=626.536..725.430 rows=50 loops=3)
+"              Group Key: w.warehouse_id, c.category_id"
+              ->  Sort  (cost=310144.97..312658.53 rows=1005425 width=90) (actual time=624.609..660.118 rows=803583 loops=3)
+"                    Sort Key: w.warehouse_id, c.category_id"
+                    Sort Method: external merge  Disk: 52280kB
+                    Worker 0:  Sort Method: external merge  Disk: 53136kB
+                    Worker 1:  Sort Method: external merge  Disk: 52600kB
+                    ->  Hash Join  (cost=30158.43..106811.24 rows=1005425 width=90) (actual time=248.547..491.079 rows=803583 loops=3)
+"                          Hash Cond: (COALESCE(d.source_warehouse_id, d.destination_warehouse_id) = w.warehouse_id)"
+                          ->  Hash Join  (cost=30128.63..104129.48 rows=1005425 width=66) (actual time=144.695..340.987 rows=803583 loops=3)
+                                Hash Cond: (p.category_id = c.category_id)
+                                ->  Hash Join  (cost=30098.83..101447.73 rows=1005425 width=34) (actual time=144.670..296.574 rows=803583 loops=3)
+                                      Hash Cond: (i.product_id = p.product_id)
+                                      ->  Parallel Hash Join  (cost=30091.33..98745.06 rows=1005425 width=34) (actual time=144.638..251.085 rows=803583 loops=3)
+                                            Hash Cond: (i.document_id = d.document_id)
+                                            ->  Parallel Seq Scan on stock_document_items i  (cost=0.00..45923.58 rows=1249958 width=26) (actual time=0.030..38.390 rows=1000000 loops=3)
+                                            ->  Parallel Hash  (cost=22700.11..22700.11 rows=402577 width=24) (actual time=43.645..43.646 rows=321630 loops=3)
+                                                  Buckets: 131072  Batches: 8  Memory Usage: 6752kB
+                                                  ->  Parallel Seq Scan on stock_documents d  (cost=0.00..22700.11 rows=402577 width=24) (actual time=0.026..23.593 rows=321630 loops=3)
+"                                                        Filter: (kind = ANY ('{RECEIPT,SHIPMENT}'::text[]))"
+                                                        Rows Removed by Filter: 78762
+                                      ->  Hash  (cost=5.00..5.00 rows=200 width=16) (actual time=0.024..0.024 rows=200 loops=3)
+                                            Buckets: 1024  Batches: 1  Memory Usage: 18kB
+                                            ->  Seq Scan on products p  (cost=0.00..5.00 rows=200 width=16) (actual time=0.005..0.014 rows=200 loops=3)
+                                ->  Hash  (cost=18.80..18.80 rows=880 width=40) (actual time=0.016..0.017 rows=10 loops=3)
+                                      Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                      ->  Seq Scan on categories c  (cost=0.00..18.80 rows=880 width=40) (actual time=0.014..0.014 rows=10 loops=3)
+                          ->  Hash  (cost=18.80..18.80 rows=880 width=40) (actual time=103.829..103.830 rows=5 loops=3)
+                                Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                ->  Seq Scan on warehouses w  (cost=0.00..18.80 rows=880 width=40) (actual time=103.819..103.822 rows=5 loops=3)
+Planning Time: 0.510 ms
+JIT:
+  Functions: 126
+"  Options: Inlining true, Optimization true, Expressions true, Deforming true"
+"  Timing: Generation 3.401 ms (Deform 1.424 ms), Inlining 86.744 ms, Optimization 127.693 ms, Emission 97.148 ms, Total 314.985 ms"
+Execution Time: 858.562 ms
+
+
+-- 3. Десять пар «склад — товар» с наибольшим остатком на конец дня за весь период.
+-- У отправителя количество вычитаем, у получателя прибавляем.
+
+Limit  (cost=2194225.96..2194225.98 rows=10 width=48) (actual time=2497.443..2497.448 rows=10 loops=1)
+  ->  Sort  (cost=2194225.96..2194325.96 rows=40000 width=48) (actual time=2408.577..2408.581 rows=10 loops=1)
+"        Sort Key: (max((sum(daily.net_change) OVER (?)))) DESC, daily.warehouse_id, daily.product_id"
+        Sort Method: top-N heapsort  Memory: 26kB
+        ->  GroupAggregate  (cost=1952969.59..2193361.57 rows=40000 width=48) (actual time=2220.046..2408.472 rows=1000 loops=1)
+"              Group Key: daily.warehouse_id, daily.product_id"
+              ->  WindowAgg  (cost=1952969.59..2087965.07 rows=5999800 width=52) (actual time=2219.860..2389.061 rows=679356 loops=1)
+                    ->  Sort  (cost=1952969.57..1967969.07 rows=5999800 width=28) (actual time=2219.837..2289.983 rows=679356 loops=1)
+"                          Sort Key: daily.warehouse_id, daily.product_id, daily.day"
+                          Sort Method: external merge  Disk: 28008kB
+                          ->  Subquery Scan on daily  (cost=770087.44..990392.60 rows=5999800 width=28) (actual time=1799.615..2055.737 rows=679356 loops=1)
+                                ->  HashAggregate  (cost=770087.44..930394.60 rows=5999800 width=28) (actual time=1799.613..2032.104 rows=679356 loops=1)
+"                                      Group Key: ((d.operation_at AT TIME ZONE 'UTC'::text))::date, ""*VALUES*"".column1, i.product_id"
+                                      Planned Partitions: 128  Batches: 129  Memory Usage: 9233kB  Disk Usage: 253064kB
+                                      ->  Nested Loop  (cost=51682.43..308852.82 rows=5999800 width=24) (actual time=134.328..1369.335 rows=3589252 loops=1)
+                                            ->  Hash Join  (cost=51682.42..166348.17 rows=2999900 width=36) (actual time=134.312..678.119 rows=3000000 loops=1)
+                                                  Hash Cond: (i.document_id = d.document_id)
+                                                  ->  Seq Scan on stock_document_items i  (cost=0.00..63423.00 rows=2999900 width=20) (actual time=0.049..105.823 rows=3000000 loops=1)
+                                                  ->  Hash  (cost=28455.74..28455.74 rows=1201174 width=32) (actual time=133.712..133.713 rows=1201174 loops=1)
+                                                        Buckets: 131072  Batches: 16  Memory Usage: 5256kB
+                                                        ->  Seq Scan on stock_documents d  (cost=0.00..28455.74 rows=1201174 width=32) (actual time=0.017..57.696 rows=1201174 loops=1)
+                                            ->  Memoize  (cost=0.01..0.04 rows=2 width=12) (actual time=0.000..0.000 rows=1 loops=3000000)
+"                                                  Cache Key: d.source_warehouse_id, i.quantity, d.destination_warehouse_id"
+                                                  Cache Mode: binary
+                                                  Hits: 2999795  Misses: 205  Evictions: 0  Overflows: 0  Memory Usage: 31kB
+"                                                  ->  Values Scan on ""*VALUES*""  (cost=0.00..0.03 rows=2 width=12) (actual time=0.000..0.000 rows=2 loops=205)"
+                                                        Filter: (column1 IS NOT NULL)
+                                                        Rows Removed by Filter: 0
+Planning Time: 0.518 ms
+JIT:
+  Functions: 36
+"  Options: Inlining true, Optimization true, Expressions true, Deforming true"
+"  Timing: Generation 1.891 ms (Deform 0.652 ms), Inlining 14.786 ms, Optimization 47.242 ms, Emission 37.353 ms, Total 101.271 ms"
+Execution Time: 2518.502 ms
+

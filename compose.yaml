@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: warehouse
+      POSTGRES_USER: warehouse
+      POSTGRES_PASSWORD: warehouse
+    ports:
+      - "127.0.0.1:${WAREHOUSE_PG_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  goose:
+    image: ghcr.io/pressly/goose:v3.30.2
+    profiles: [migration]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: postgres://warehouse:warehouse@postgres:5432/warehouse?sslmode=disable
+    volumes:
+      - ./migration/postgres:/migrations:ro
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    environment:
+      CLICKHOUSE_DB: dwh
+      CLICKHOUSE_USER: warehouse
+      CLICKHOUSE_PASSWORD: warehouse
+    ports:
+      - "127.0.0.1:${WAREHOUSE_CH_PORT:-8123}:8123"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    healthcheck:
+      test: wget -qO- http://127.0.0.1:8123/ping
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  goose-clickhouse:
+    image: ghcr.io/pressly/goose:v3.30.2
+    profiles: [migration]
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      GOOSE_DRIVER: clickhouse
+      GOOSE_DBSTRING: clickhouse://warehouse:warehouse@clickhouse:9000/default
+    volumes:
+      - ./migration/clickhouse:/migrations:ro
+
+volumes:
+  postgres_data:
+  clickhouse_data:
